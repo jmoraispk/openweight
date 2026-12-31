@@ -1,0 +1,5 @@
+Date,Timezone,Workout,Workout Duration (s),Group,Exercise,Set,Weight (kg),Reps,RPE,Distance (m),Duration (s),Rest Timer (s),Workout Notes,Exercise Notes
+2025-07-08 18:30:42,Europe/Lisbon (+01:00),Example Push,3600,,Bench Press (Barbell),1,62.5,5,8,,,120,"Invented, with a comma",Example note
+2025-07-08 18:30:42,Europe/Lisbon (+01:00),Example Push,3600,,Bench Press (Barbell),2,62.5,4,,,,,"Invented, with a comma",Example note
+2025-07-08 18:30:42,Europe/Lisbon (+01:00),Example Push,3600,,Plank,1,,,,,75,,"Invented, with a comma",
+2025-12-09 07:05:10,America/New_York (-05:00),"#2 Example Cardio",900,,Rowing (Machine),1,,,,2500,750,,,

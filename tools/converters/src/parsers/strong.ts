@@ -1,5 +1,6 @@
 // Modified in the jmoraispk/openweight fork; see CHANGES.md
 import { normalizeExerciseName } from '../mapping/exercise-names.js'
+import { isTimeZone } from '../transform/date.js'
 import { parseDistanceUnit, parseNumber, parseWeightUnit } from '../transform/units.js'
 import type {
   SourceParser,
@@ -10,7 +11,7 @@ import type {
 } from '../types.js'
 
 /**
- * Strong has no published description of its CSV. Three layouts are in circulation:
+ * Strong has no published description of its CSV. Four layouts are in circulation:
  *
  * 1. Date, Workout Name, Duration, Exercise Name, Set Order, Weight, Reps,
  *    Distance, Seconds, Notes, Workout Notes, RPE — states no units
@@ -18,6 +19,8 @@ import type {
  *    Weight (kg); Reps; RPE; Distance (meters); Seconds; Notes; Workout Notes
  * 3. Date; Workout Name; Exercise Name; Set Order; Weight; Weight Unit; Reps; RPE;
  *    Distance; Distance Unit; Seconds; Notes; Workout Notes; Workout Duration
+ * 4. Date, Timezone, Workout, Workout Duration (s), Group, Exercise, Set, Weight (kg), Reps, RPE,
+ *    Distance (m), Duration (s), Rest Timer (s), Workout Notes, Exercise Notes — see SHORT_COLUMNS
  *
  * Keys are lower case, without the unit in brackets.
  */
@@ -41,6 +44,20 @@ const EXACT_COLUMNS: Record<string, string> = {
   'set type': 'rawSetType',
 }
 
+/**
+ * Names only layout 4 has, or uses differently: its "Duration" is the set's, not the workout's.
+ * Its "Group" is not read, because no export with a value in it was available.
+ */
+const SHORT_COLUMNS: Record<string, string> = {
+  'timezone': 'timeZone',
+  'workout': 'workoutName',
+  'exercise': 'exerciseName',
+  'set': 'setIndex',
+  'duration': 'durationSeconds',
+  'rest timer': 'restSeconds',
+  'exercise notes': 'exerciseNotes',
+}
+
 const ALIAS_COLUMNS: Record<string, string> = {
   'workout_name': 'workoutName',
   'exercise_name': 'exerciseName',
@@ -56,24 +73,44 @@ const REQUIRED_FIELDS = ['rawDate', 'exerciseName', 'setIndex', 'weight', 'reps'
 const SET_MARKERS: Record<string, string> = { w: 'warmup', d: 'dropset', f: 'failure' }
 
 /** Splits "Weight (kg)" into the field it holds and the unit in its brackets. */
-function readHeader(header: string): { field?: string; alias: boolean; unit?: string } {
+function splitHeader(header: string): { name: string; unit?: string } {
   const match = header.trim().toLowerCase().match(/^(.*?)(?:\s*\((.*)\))?$/)
-  const name = match?.[1] ?? ''
-  const exact = EXACT_COLUMNS[name]
-  return { field: exact ?? ALIAS_COLUMNS[name], alias: !exact, unit: match?.[2] }
+  return { name: match?.[1] ?? '', unit: match?.[2] }
+}
+
+function hasShortColumns(headers: string[]): boolean {
+  const names = new Set(headers.map((h) => splitHeader(h).name))
+  return ['timezone', 'exercise', 'set'].every((name) => names.has(name))
+}
+
+function readHeader(header: string, short: boolean): { field?: string; alias: boolean; unit?: string } {
+  const { name, unit } = splitHeader(header)
+  const exact = (short ? SHORT_COLUMNS[name] : undefined) ?? EXACT_COLUMNS[name]
+  return { field: exact ?? ALIAS_COLUMNS[name], alias: !exact, unit }
+}
+
+/** The zone in "Europe/Lisbon (+00:00)", or its offset where the name is not known here. */
+function readTimeZone(cell: string | undefined, warn: RowWarning): string | undefined {
+  if (!cell) return undefined
+  const [, name, offset] = cell.match(/^(.*?)\s*(?:\((?:UTC|GMT)?([+-]\d{2}:\d{2})\))?$/) ?? []
+  const zone = [name, offset].find((z) => z && isTimeZone(z))
+  if (!zone) warn(`Unknown time zone "${cell}": it was not used`)
+  return zone
 }
 
 export const strongParser: SourceParser = {
   format: 'strong',
 
   detect(headers: string[]): boolean {
-    const fields = new Set(headers.map((h) => readHeader(h)).filter((h) => !h.alias).map((h) => h.field))
+    const short = hasShortColumns(headers)
+    const fields = new Set(headers.map((h) => readHeader(h, short)).filter((h) => !h.alias).map((h) => h.field))
     return REQUIRED_FIELDS.every((f) => fields.has(f))
   },
 
   mapColumns(headers: string[]): ColumnMapping[] {
+    const short = hasShortColumns(headers)
     return headers.map((header) => {
-      const { field, alias } = readHeader(header)
+      const { field, alias } = readHeader(header, short)
       if (!field) return { sourceColumn: header, targetField: null, tier: 'unmapped', confidence: 0 }
       return alias
         ? { sourceColumn: header, targetField: field, tier: 'fuzzy', confidence: 0.8 }
@@ -89,8 +126,9 @@ export const strongParser: SourceParser = {
   ): IntermediateRow | null {
     const cells: Record<string, string | undefined> = {}
     const headerUnits: Record<string, string | undefined> = {}
+    const short = hasShortColumns(Object.keys(row))
     for (const [header, value] of Object.entries(row)) {
-      const { field, unit } = readHeader(header)
+      const { field, unit } = readHeader(header, short)
       if (!field) continue
       cells[field] ||= typeof value === 'string' ? value.trim() : undefined
       headerUnits[field] ??= unit
@@ -101,6 +139,7 @@ export const strongParser: SourceParser = {
 
     const common = {
       rawDate: cells.rawDate,
+      timeZone: readTimeZone(cells.timeZone, warn),
       workoutName: cells.workoutName || undefined,
       rawDuration: cells.rawDuration || undefined,
       exerciseName: normalizeExerciseName(sourceExerciseName, options.exerciseMappings),
@@ -158,6 +197,7 @@ export const strongParser: SourceParser = {
       distance,
       distanceUnit,
       durationSeconds,
+      restSeconds: parseNumber(cells.restSeconds, 'Rest Timer', warn),
       rpe: parseNumber(cells.rpe, 'RPE', warn),
       rawSetType: SET_MARKERS[marker] ?? (cells.rawSetType || undefined),
     }

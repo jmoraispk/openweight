@@ -184,7 +184,7 @@ openweight validate <file>
 
 | App        | Format | Notes                                    |
 |------------|--------|------------------------------------------|
-| **Strong** | CSV, shared text | Three CSV layouts, and the text of the app's share button; units read from the file, `--weight-unit` only if it has none |
+| **Strong** | CSV, shared text | Four CSV layouts, and the text of the app's share button; units read from the file, `--weight-unit` only if it has none |
 | **openGym** | CSV, JSON backup | [DuarteSantos8/openGym](https://github.com/DuarteSantos8/openGym) |
 | **JEFIT**  | CSV    | Requires `--weight-unit` (kg or lb)      |
 | **Hevy**   | CSV    | Auto-detects units from kg/lbs columns   |

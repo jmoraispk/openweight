@@ -12,7 +12,7 @@ export interface ConvertOptions {
   weightUnit?: WeightUnit
   /** Used only where the file states no distance unit. */
   distanceUnit?: DistanceUnit
-  /** IANA name such as "Europe/Lisbon": where the workouts took place, for files with local times. */
+  /** IANA name such as "Europe/Lisbon": where the workouts took place, for files with local times that do not say. */
   timeZone?: string
   /** Names for openGym's built-in exercises, by id. Its JSON backup has only the ids. */
   exerciseNames?: Record<string, string>
@@ -38,6 +38,8 @@ export interface IntermediateRow {
   workoutId?: string
   updatedAt?: string
   rawDate: string
+  /** Where the file says the workout took place. Beats the option. */
+  timeZone?: string
   workoutName?: string
   rawDuration?: string | number
   exerciseName: string
@@ -52,6 +54,8 @@ export interface IntermediateRow {
   distance?: number
   distanceUnit?: DistanceUnit
   durationSeconds?: number
+  /** Rest after this set, in files that give it on the set's own row. */
+  restSeconds?: number
   rpe?: number
   rir?: number
   side?: 'left' | 'right'

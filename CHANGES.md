@@ -8,6 +8,8 @@ source files say so in their first line; modified files that cannot hold a comme
 
 - **Strong:** the semicolon layout with units in the header (`Weight (kg)`), the layout with unit columns, and the `W`, `D`,
   `F`, `Note` and `Rest Timer` rows. A rest timer becomes `restSeconds` of the set before it.
+- **Strong, newest CSV:** the layout with `Timezone`, `Exercise`, `Set` and `Rest Timer (s)` columns. Its time zone is used, and
+  beats the `timeZone` option. `Group` is not read, because no export with a value in it was available.
 - **Strong, shared text:** the text the app shares for one workout; several can be pasted together. English only.
 - **openGym** ([DuarteSantos8/openGym](https://github.com/DuarteSantos8/openGym)): the CSV export and the JSON backup.
 - **Repeat imports:** every converted workout has a stable `id`; `mergeWorkouts()` and `convert --merge` use it.
@@ -38,8 +40,9 @@ The schemas are unchanged. Converted workouts use the format's allowance for add
 
 ## What was checked
 
-- **Strong** publishes no description of its CSV. The three layouts, the row markers and the units come from exports that people
-  have published. The shared text follows samples too; its labels, notes, RPE, times and distances come from other projects'
+- **Strong** publishes no description of its CSV. The layouts, the row markers and the units come from exports that people
+  have published. The newest layout was checked against one small real export, without set types, RPE, distances, rest times or
+  exercise notes. The shared text follows samples too; its labels, notes, RPE, times and distances come from other projects'
   samples and parsers. That `W`, `D` and `F` mean warm-up, drop set and failure is inferred.
 - **openGym** support follows its own exporter and data model at commit `1160bc0`. No real export was tested.
 - All example data in the tests added here is invented.

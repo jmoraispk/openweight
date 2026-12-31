@@ -34,7 +34,8 @@ export function transformRows(
   // Normalize grouping key so equivalent instants (e.g. different TZ offsets) group together
   const workoutGroups = new Map<string, { date: string; id: string; rows: IntermediateRow[] }>()
   for (const row of rows) {
-    const date = parseDateIn(row.rawDate, timeZone, (message) => {
+    const zone = row.timeZone ?? timeZone
+    const date = parseDateIn(row.rawDate, zone, (message) => {
       if (!dateWarnings.has(message)) dateWarnings.set(message, row.sourceRow)
     })
     if (!date) {
@@ -45,7 +46,7 @@ export function transformRows(
       })
       continue
     }
-    if (!timeZone && !hasOffset(row.rawDate)) timesWithoutZone = true
+    if (!zone && !hasOffset(row.rawDate)) timesWithoutZone = true
 
     // Normalize to UTC ISO string for grouping so identical instants share a key
     const normalizedDate = new Date(date).toISOString()
@@ -114,6 +115,8 @@ export function transformRows(
           set.distance = row.distance
           if (row.distanceUnit) set.distanceUnit = row.distanceUnit
         }
+        const restSeconds = Math.round(row.restSeconds ?? 0)
+        if (restSeconds > 0) set.restSeconds = restSeconds
         if (row.rpe !== undefined && row.rpe > 0) set.rpe = row.rpe
         if (row.rir !== undefined) set.rir = row.rir
         if (row.side) set.side = row.side

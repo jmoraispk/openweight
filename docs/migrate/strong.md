@@ -25,7 +25,7 @@ Newer exports state the unit, and it is read from the file. Older ones don't. Th
 :::
 
 ::: tip
-Strong writes local times without a time zone. Add `--time-zone Europe/Lisbon` (your own) to record the real offset. To import a newer export later, add `--merge`: workouts already in the output file are not doubled.
+The newest exports (with a `Timezone` column) say where each workout took place. Older ones do not: add `--time-zone Europe/Lisbon` (your own) to record the real offset. To import a newer export later, add `--merge`: workouts already in the output file are not doubled.
 :::
 
 That's it. Your training history is now in `workouts.json`.
@@ -87,7 +87,10 @@ Set 2: 60 kg × 6 reps
 | Distance | `distance` + `distanceUnit` | When present |
 | Seconds | `durationSeconds` (set) | For timed exercises |
 | RPE | `rpe` | When tracked |
-| Notes | `notes` on exercise | |
+| Notes, Exercise Notes | `notes` on exercise | |
+| Timezone | Offset in `date` | Newest layout; beats `--time-zone` |
+| Rest Timer | `restSeconds` on the set | Newest layout has it as a column |
+| Group | | Not read; reported when it has a value |
 | Workout Notes | `notes` on workout | |
 
 ### Exercise Name Normalization
