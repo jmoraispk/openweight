@@ -1,7 +1,8 @@
+// Modified in the jmoraispk/openweight fork; see CHANGES.md
 import { describe, it, expect } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
-import { readFileSync, unlinkSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 
 const CLI = resolve(__dirname, '../../dist/index.js')
@@ -113,5 +114,38 @@ describe('convert command', () => {
     ])
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toContain('Unknown format')
+  })
+
+  it('converts a Strong file that states its units without options', () => {
+    const result = run(['convert', `${FIXTURES}/strong-units-in-header.csv`])
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout)).toHaveLength(2)
+  })
+
+  it('converts both openGym files', () => {
+    for (const file of ['opengym-basic.csv', 'opengym-backup.json']) {
+      const result = run(['convert', '--time-zone', 'Europe/Lisbon', `${FIXTURES}/${file}`])
+      expect(result.exitCode).toBe(0)
+      expect(JSON.parse(result.stdout).name).toBe('Example Full Body')
+    }
+  })
+
+  it('merges into the output file without doubling, and never overwrites something else', () => {
+    const dir = mkdtempSync(resolve(tmpdir(), 'openweight-merge-'))
+    try {
+      const out = resolve(dir, 'workouts.json')
+      const merge = (file: string) => run(['convert', '--merge', '-o', out, `${FIXTURES}/${file}`])
+      expect(merge('strong-units-in-header.csv').stderr).toContain('2 added, 0 updated, 0 unchanged')
+      expect(merge('strong-units-in-header.csv').stderr).toContain('0 added, 0 updated, 2 unchanged')
+      expect(merge('opengym-backup.json').stderr).toContain('1 added')
+      expect(JSON.parse(readFileSync(out, 'utf-8'))).toHaveLength(3)
+
+      writeFileSync(out, '{"mine": true}')
+      expect(merge('strong-units-in-header.csv').exitCode).toBe(1)
+      expect(readFileSync(out, 'utf-8')).toBe('{"mine": true}')
+      expect(run(['convert', '--merge', `${FIXTURES}/strong-units-in-header.csv`]).exitCode).toBe(1)
+    } finally {
+      rmSync(dir, { recursive: true })
+    }
   })
 })

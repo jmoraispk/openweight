@@ -1,3 +1,4 @@
+// Modified in the jmoraispk/openweight fork; see CHANGES.md
 import { defineConfig } from 'vitepress'
 
 export default defineConfig({
@@ -35,6 +36,7 @@ export default defineConfig({
             { text: 'From Strong', link: '/migrate/strong' },
             { text: 'From Hevy', link: '/migrate/hevy' },
             { text: 'From JEFIT', link: '/migrate/jefit' },
+            { text: 'From openGym', link: '/migrate/opengym' },
           ]
         }
       ],

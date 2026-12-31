@@ -1,27 +1,50 @@
+// Modified in the jmoraispk/openweight fork; see CHANGES.md
 import type { WorkoutLog, WeightUnit, DistanceUnit } from '@openweight/sdk'
 import type { AIProvider, AIColumnMapping, AIExerciseMapping } from './ai/provider.js'
 
-export type SourceFormat = 'strong' | 'hevy' | 'jefit'
+export type SourceFormat = 'strong' | 'hevy' | 'jefit' | 'opengym'
 
 export interface ConvertOptions {
   format?: SourceFormat
+  /** Contents of the exported file: a CSV, or openGym's JSON backup. */
   csv: string
+  /** Used only where the file states no weight unit. */
   weightUnit?: WeightUnit
+  /** Used only where the file states no distance unit. */
+  distanceUnit?: DistanceUnit
+  /** IANA name such as "Europe/Lisbon": where the workouts took place, for files with local times. */
+  timeZone?: string
+  /** Names for openGym's built-in exercises, by id. Its JSON backup has only the ids. */
+  exerciseNames?: Record<string, string>
   exerciseMappings?: Record<string, string>
   ai?: AIProvider
   aiModel?: string
 }
 
+/** A workout with an id that stays the same when the same workout is exported again. */
+export type ConvertedWorkout = WorkoutLog & { id: string }
+
 export interface ConvertResult {
-  workouts: WorkoutLog[]
+  workouts: ConvertedWorkout[]
   report: ConversionReport
+  /** Ids of workouts the app says were deleted (openGym's JSON backup). */
+  deletedIds?: string[]
 }
 
 export interface IntermediateRow {
+  /** What the row describes. A note or a rest timer belongs to the exercise, not to a set of its own. */
+  kind?: 'set' | 'note' | 'rest'
+  /** The app's own id for the workout, where it has one. */
+  workoutId?: string
+  updatedAt?: string
   rawDate: string
   workoutName?: string
   rawDuration?: string | number
   exerciseName: string
+  /** The name before normalization. */
+  sourceExerciseName?: string
+  sourceExerciseId?: string
+  category?: string
   setIndex: number
   weight?: number
   weightUnit?: WeightUnit
@@ -30,6 +53,9 @@ export interface IntermediateRow {
   distanceUnit?: DistanceUnit
   durationSeconds?: number
   rpe?: number
+  rir?: number
+  side?: 'left' | 'right'
+  setNotes?: string
   rawSetType?: string
   supersetId?: string
   exerciseNotes?: string
@@ -44,6 +70,9 @@ export interface ColumnMapping {
   confidence: number
 }
 
+/** Reports a problem with the row being parsed. Repeats of one message are counted, not listed. */
+export type RowWarning = (message: string) => void
+
 export interface SourceParser {
   format: SourceFormat
   detect(headers: string[]): boolean
@@ -51,7 +80,8 @@ export interface SourceParser {
   parseRow(
     row: Record<string, string>,
     rowIndex: number,
-    options: ConvertOptions
+    options: ConvertOptions,
+    warn?: RowWarning
   ): IntermediateRow | null
 }
 

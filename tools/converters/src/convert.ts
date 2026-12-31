@@ -1,9 +1,12 @@
+// Modified in the jmoraispk/openweight fork; see CHANGES.md
 import { validateWorkoutLog } from '@openweight/sdk'
 import { parseCSV } from './parsers/csv.js'
 import { strongParser } from './parsers/strong.js'
 import { hevyParser } from './parsers/hevy.js'
 import { isJefit, parseJefit } from './parsers/jefit.js'
+import { isOpenGymJson, openGymParser, parseOpenGymJson } from './parsers/opengym.js'
 import { mapColumnsWithAI } from './mapping/column-mapper.js'
+import { isTimeZone } from './transform/date.js'
 import { transformRows } from './transform/transformer.js'
 import { hasExerciseMapping } from './mapping/exercise-names.js'
 import { buildReport } from './report.js'
@@ -11,6 +14,8 @@ import { FormatDetectionError, ConvertError } from './errors.js'
 import type {
   ConvertOptions,
   ConvertResult,
+  ConvertedWorkout,
+  IntermediateRow,
   SourceFormat,
   SourceParser,
   ColumnMapping,
@@ -20,14 +25,15 @@ import type { AIColumnMapping, AIExerciseMapping } from './ai/provider.js'
 
 import mappingsJson from './mapping/exercise-mappings.json' with { type: 'json' }
 
-const PARSERS: SourceParser[] = [strongParser, hevyParser]
+const PARSERS: SourceParser[] = [strongParser, hevyParser, openGymParser]
 
 /**
- * Detect the source format of a CSV string by examining its headers.
+ * Detect which app a file comes from: by its CSV headers, or by its shape for openGym's JSON.
  */
 export function detectFormat(csv: string): SourceFormat {
   // Check for JEFIT section markers before CSV parsing
   if (isJefit(csv)) return 'jefit'
+  if (isOpenGymJson(csv)) return 'opengym'
 
   const { headers } = parseCSV(csv)
   for (const parser of PARSERS) {
@@ -37,17 +43,28 @@ export function detectFormat(csv: string): SourceFormat {
 }
 
 /**
- * Convert a CSV string from a fitness app into openweight WorkoutLog objects.
+ * Convert the contents of a fitness app's export into openweight WorkoutLog objects.
  */
 export async function convert(options: ConvertOptions): Promise<ConvertResult> {
   const { csv, format: formatOption } = options
   const warnings: ConversionWarning[] = []
+
+  if (options.timeZone && !isTimeZone(options.timeZone)) {
+    throw new ConvertError(
+      `Unknown time zone "${options.timeZone}". Use a name such as Europe/Lisbon`,
+      'UNKNOWN_TIME_ZONE'
+    )
+  }
 
   // Detect format early — JEFIT needs a completely different parse path
   const format = formatOption ?? detectFormat(csv)
 
   if (format === 'jefit') {
     return convertJefit(csv, format, options)
+  }
+
+  if (format === 'opengym' && isOpenGymJson(csv)) {
+    return convertOpenGymJson(options)
   }
 
   // Parse CSV
@@ -68,8 +85,6 @@ export async function convert(options: ConvertOptions): Promise<ConvertResult> {
   // Map columns
   let columnMappings: ColumnMapping[] = parser.mapColumns(headers)
   let aiColumnMappings: AIColumnMapping[] | undefined
-  let aiExerciseSuggestions: AIExerciseMapping[] | undefined
-
   // Tier 3: AI column mapping if provider is available
   if (options.ai) {
     const unmapped = columnMappings.filter((m) => m.tier === 'unmapped')
@@ -80,8 +95,8 @@ export async function convert(options: ConvertOptions): Promise<ConvertResult> {
         const sampleRows = rows.slice(0, 5)
         const result = await mapColumnsWithAI(
           headers,
-          getExactMap(parser),
-          getAliasMap(parser),
+          knownColumns(columnMappings, 'exact'),
+          knownColumns(columnMappings, 'fuzzy'),
           options.ai,
           sampleRows
         )
@@ -98,7 +113,9 @@ export async function convert(options: ConvertOptions): Promise<ConvertResult> {
     }
   }
 
-  const unmappedColumns = columnMappings.filter((m) => m.tier === 'unmapped')
+  const unmappedColumns = columnMappings.filter(
+    (m) => m.tier === 'unmapped' && rows.some((row) => row[m.sourceColumn]?.trim())
+  )
   for (const col of unmappedColumns) {
     warnings.push({
       type: 'unmapped_column',
@@ -107,15 +124,27 @@ export async function convert(options: ConvertOptions): Promise<ConvertResult> {
   }
 
   // Parse rows into intermediate format
-  const intermediateRows = []
+  const intermediateRows: IntermediateRow[] = []
   let skippedRows = 0
-  const exerciseNames = new Set<string>()
+  const rowWarnings = new Map<string, { sourceRow: number; count: number }>()
 
   for (let i = 0; i < rows.length; i++) {
-    const result = parser.parseRow(rows[i], i, options)
+    if ('__parsed_extra' in rows[i]) {
+      skippedRows++
+      warnings.push({
+        type: 'skipped_row',
+        message: `Row ${i + 2} was skipped (more values than the header has columns, so they cannot be matched up)`,
+        sourceRow: i + 2,
+      })
+      continue
+    }
+    const result = parser.parseRow(rows[i], i, options, (message) => {
+      const seen = rowWarnings.get(message)
+      if (seen) seen.count++
+      else rowWarnings.set(message, { sourceRow: i + 2, count: 1 })
+    })
     if (result) {
       intermediateRows.push(result)
-      exerciseNames.add(result.exerciseName)
     } else {
       skippedRows++
       warnings.push({
@@ -126,72 +155,22 @@ export async function convert(options: ConvertOptions): Promise<ConvertResult> {
     }
   }
 
-  // Track unmapped exercise names
-  const unmappedExercises: string[] = []
-  for (const name of exerciseNames) {
-    if (!hasExerciseMapping(name, options.exerciseMappings)) {
-      unmappedExercises.push(name)
-    }
+  for (const [message, { sourceRow, count }] of rowWarnings) {
+    warnings.push({ type: 'parse', message: count > 1 ? `${message} (${count} rows)` : message, sourceRow })
   }
+  requireWeightUnit(intermediateRows)
 
-  // AI exercise name normalization
-  if (options.ai && unmappedExercises.length > 0) {
-    try {
-      const knownCanonicalNames = Object.values(mappingsJson as Record<string, string>)
-      const uniqueCanonicals = [...new Set(knownCanonicalNames)]
-
-      const suggestions = await options.ai.normalizeExerciseNames({
-        unknownNames: unmappedExercises,
-        knownCanonicalNames: uniqueCanonicals,
-      })
-
-      if (suggestions.length > 0) {
-        aiExerciseSuggestions = suggestions
-      }
-    } catch (err) {
-      warnings.push({
-        type: 'parse',
-        message: `AI exercise normalization failed: ${err instanceof Error ? err.message : String(err)}`,
-      })
-    }
-  }
-
-  // Transform into WorkoutLog objects
-  const { workouts: rawWorkouts, warnings: transformWarnings } =
-    transformRows(intermediateRows)
-  warnings.push(...transformWarnings)
-
-  // Validate each workout
-  const workouts = []
-  for (const workout of rawWorkouts) {
-    const result = validateWorkoutLog(workout)
-    if (result.valid) {
-      workouts.push(workout)
-    } else {
-      warnings.push({
-        type: 'validation',
-        message: `Workout on ${workout.date} failed validation`,
-        details: result.errors.map((e) => `${e.path}: ${e.message}`).join('; '),
-      })
-    }
-  }
-
-  const report = buildReport({
-    source: format,
+  const result = await finish(intermediateRows, {
+    format,
+    options,
     totalRows: rows.length,
-    convertedRows: intermediateRows.length,
     skippedRows,
-    workouts,
     columnMappings,
-    unmappedExercises,
     warnings,
+    idPrefix: format === 'opengym' ? 'opengym-csv' : format,
   })
-
-  // Attach AI results to report
-  if (aiColumnMappings) report.aiColumnMappings = aiColumnMappings
-  if (aiExerciseSuggestions) report.aiExerciseSuggestions = aiExerciseSuggestions
-
-  return { workouts, report }
+  if (aiColumnMappings) result.report.aiColumnMappings = aiColumnMappings
+  return result
 }
 
 /**
@@ -213,11 +192,60 @@ async function convertJefit(
     columnMappings,
   } = parseJefit(csv, options)
 
-  // Track unmapped exercise names
-  const exerciseNames = new Set<string>()
-  for (const row of intermediateRows) {
-    exerciseNames.add(row.exerciseName)
+  return finish(intermediateRows, {
+    format,
+    options,
+    totalRows: totalLogRows,
+    skippedRows: skippedLogRows,
+    columnMappings,
+    warnings,
+    idPrefix: format,
+  })
+}
+
+/** openGym's JSON backup: not a table, so it goes straight to the transform step. */
+async function convertOpenGymJson(options: ConvertOptions): Promise<ConvertResult> {
+  const { rows, totalSets, skippedSets, deletedIds, warnings } = parseOpenGymJson(options.csv, options)
+  requireWeightUnit(rows)
+  const result = await finish(rows, {
+    format: 'opengym',
+    options,
+    totalRows: totalSets,
+    skippedRows: skippedSets,
+    columnMappings: [],
+    warnings,
+    idPrefix: 'opengym',
+  })
+  return { ...result, deletedIds }
+}
+
+/** A weight without a unit is meaningless, and guessing one would corrupt the history. */
+function requireWeightUnit(rows: IntermediateRow[]): void {
+  if (rows.some((r) => r.weight !== undefined && r.weight > 0 && !r.weightUnit)) {
+    throw new ConvertError(
+      'This file does not state its weight unit. Set weightUnit (--weight-unit on the command line) to kg or lb',
+      'WEIGHT_UNIT_REQUIRED'
+    )
   }
+}
+
+interface FinishContext {
+  format: SourceFormat
+  options: ConvertOptions
+  totalRows: number
+  skippedRows: number
+  columnMappings: ColumnMapping[]
+  warnings: ConversionWarning[]
+  idPrefix: string
+}
+
+/** The steps every format shares: exercise names, transform, validate, report. */
+async function finish(
+  intermediateRows: IntermediateRow[],
+  { format, options, totalRows, skippedRows, columnMappings, warnings, idPrefix }: FinishContext
+): Promise<ConvertResult> {
+  // Track unmapped exercise names
+  const exerciseNames = new Set(intermediateRows.map((r) => r.exerciseName))
   const unmappedExercises: string[] = []
   for (const name of exerciseNames) {
     if (!hasExerciseMapping(name, options.exerciseMappings)) {
@@ -250,11 +278,11 @@ async function convertJefit(
 
   // Transform into WorkoutLog objects
   const { workouts: rawWorkouts, warnings: transformWarnings } =
-    transformRows(intermediateRows)
+    transformRows(intermediateRows, { idPrefix, timeZone: options.timeZone })
   warnings.push(...transformWarnings)
 
   // Validate each workout
-  const workouts = []
+  const workouts: ConvertedWorkout[] = []
   for (const workout of rawWorkouts) {
     const result = validateWorkoutLog(workout)
     if (result.valid) {
@@ -270,84 +298,26 @@ async function convertJefit(
 
   const report = buildReport({
     source: format,
-    totalRows: totalLogRows,
-    convertedRows: totalLogRows - skippedLogRows,
-    skippedRows: skippedLogRows,
+    totalRows,
+    convertedRows: totalRows - skippedRows,
+    skippedRows,
     workouts,
     columnMappings,
     unmappedExercises,
     warnings,
   })
 
+  // Attach AI results to report
   if (aiExerciseSuggestions) report.aiExerciseSuggestions = aiExerciseSuggestions
 
   return { workouts, report }
 }
 
-// Helper to extract exact maps from parsers (they use mapColumns internally)
-// We inspect the parser's known columns by looking at its format
-// These maps mirror the parser-internal column maps exactly.
-// They are duplicated here so mapColumnsWithAI can re-run Tier 1+2.
-function getExactMap(parser: SourceParser): Record<string, string> {
-  if (parser.format === 'strong') {
-    return {
-      'Date': 'rawDate',
-      'Workout Name': 'workoutName',
-      'Duration': 'rawDuration',
-      'Exercise Name': 'exerciseName',
-      'Set Order': 'setIndex',
-      'Weight': 'weight',
-      'Reps': 'reps',
-      'Distance': 'distance',
-      'Seconds': 'durationSeconds',
-      'Notes': 'exerciseNotes',
-      'Workout Notes': 'workoutNotes',
-      'RPE': 'rpe',
-    }
+/** Columns the parser already recognised, in the shape mapColumnsWithAI expects. */
+function knownColumns(mappings: ColumnMapping[], tier: ColumnMapping['tier']): Record<string, string> {
+  const known: Record<string, string> = {}
+  for (const m of mappings) {
+    if (m.tier === tier && m.targetField) known[m.sourceColumn] = m.targetField
   }
-  if (parser.format === 'hevy') {
-    return {
-      'title': 'workoutName',
-      'start_time': 'rawDate',
-      'end_time': 'endTime',
-      'description': 'workoutNotes',
-      'exercise_title': 'exerciseName',
-      'superset_id': 'supersetId',
-      'exercise_notes': 'exerciseNotes',
-      'reps': 'reps',
-      'weight_kg': 'weightKg',
-      'weight_lbs': 'weightLbs',
-      'duration_seconds': 'durationSeconds',
-      'distance_km': 'distanceKm',
-      'distance_miles': 'distanceMiles',
-      'rpe': 'rpe',
-      'set_index': 'setIndex',
-      'set_type': 'rawSetType',
-    }
-  }
-  // JEFIT uses its own parse path — no flat column mapping
-  return {}
-}
-
-function getAliasMap(parser: SourceParser): Record<string, string> {
-  if (parser.format === 'strong') {
-    return {
-      'workout_name': 'workoutName',
-      'exercise_name': 'exerciseName',
-      'set_order': 'setIndex',
-      'workout_notes': 'workoutNotes',
-      'exercise_notes': 'exerciseNotes',
-    }
-  }
-  if (parser.format === 'hevy') {
-    return {
-      'workout_title': 'workoutName',
-      'exercise_name': 'exerciseName',
-      'set_order': 'setIndex',
-      'notes': 'workoutNotes',
-      'weight': 'weightKg',
-      'distance': 'distanceKm',
-    }
-  }
-  return {}
+  return known
 }

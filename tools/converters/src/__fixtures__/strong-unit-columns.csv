@@ -1,0 +1,4 @@
+Date;Workout Name;Exercise Name;Set Order;Weight;Weight Unit;Reps;RPE;Distance;Distance Unit;Seconds;Notes;Workout Notes;Workout Duration
+2026-01-14 07:05:00;"Example Mixed";"Bicep Curl (Dumbbell)";1;30;lbs;10;7,5;;;0;"";"Invented session";46min
+2026-01-14 07:05:00;"Example Mixed";"Bicep Curl (Dumbbell)";2;32,5;lbs;8;;;;0;"";"";46min
+2026-01-14 07:05:00;"Example Mixed";"Cycling";1;;;;;2.5;mi.;600;"";"";46min

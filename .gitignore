@@ -2,6 +2,7 @@
 !README.md
 !VISION.md
 !CONTRIBUTING.md
+!CHANGES.md
 !docs/**/*.md
 node_modules/
 dist/

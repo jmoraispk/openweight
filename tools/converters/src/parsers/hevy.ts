@@ -1,3 +1,4 @@
+// Modified in the jmoraispk/openweight fork; see CHANGES.md
 import { mapColumns } from '../mapping/column-mapper.js'
 import { normalizeExerciseName } from '../mapping/exercise-names.js'
 import { parseNumber, parseWeightUnit, parseDistanceUnit } from '../transform/units.js'
@@ -112,6 +113,7 @@ export const hevyParser: SourceParser = {
         exerciseName,
         options.exerciseMappings
       ),
+      sourceExerciseName: exerciseName,
       setIndex: Number(row['set_index'] || 1),
       weight,
       weightUnit,

@@ -1,23 +1,34 @@
+// Modified in the jmoraispk/openweight fork; see CHANGES.md
 import { Command } from 'commander'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { resolvePath } from '../resolve-path.js'
-import { convert, detectFormat, createAIProvider, MappingCache } from '@openweight/converters'
+import { convert, detectFormat, mergeWorkouts, createAIProvider, MappingCache } from '@openweight/converters'
+import { isValidWorkoutLog } from '@openweight/sdk'
 import type { SourceFormat, ConversionReport, AIColumnMapping, AIExerciseMapping } from '@openweight/converters'
-import type { WeightUnit } from '@openweight/sdk'
+import type { DistanceUnit, WeightUnit, WorkoutLog } from '@openweight/sdk'
+
+const FORMATS: readonly SourceFormat[] = ['strong', 'hevy', 'jefit', 'opengym']
+const DISTANCE_UNITS: readonly DistanceUnit[] = ['m', 'km', 'ft', 'mi', 'yd']
 
 export const convertCommand = new Command('convert')
-  .description('Convert a CSV export from a fitness app into openweight JSON')
-  .argument('<file>', 'CSV file to convert')
+  .description('Convert an export from a fitness app into openweight JSON')
+  .argument('<file>', 'File to convert (CSV, or an openGym JSON backup)')
   .option(
     '-f, --format <format>',
-    'Source format: strong, hevy. Auto-detected if not specified.'
+    'Source format: strong, hevy, jefit, opengym. Auto-detected if not specified.'
   )
   .option(
     '-u, --weight-unit <unit>',
-    'Weight unit for formats without a unit column (e.g. Strong): kg or lb'
+    'Weight unit, used only if the file does not state one: kg or lb'
   )
+  .option(
+    '--distance-unit <unit>',
+    'Distance unit, used only if the file does not state one: m, km, ft, mi or yd'
+  )
+  .option('--time-zone <zone>', 'Where the workouts took place, e.g. Europe/Lisbon (files give local times)')
   .option('-o, --output <file>', 'Output file (default: stdout)')
+  .option('--merge', 'Add to the workouts already in the output file, without doubling any', false)
   .option('--pretty', 'Pretty-print JSON output', false)
   .option('--report', 'Print conversion report to stderr', false)
   .option('--ai-assist', 'Use AI to map unknown columns and normalize exercise names', false)
@@ -26,6 +37,9 @@ export const convertCommand = new Command('convert')
   .action(async (file: string, options: {
     format?: string
     weightUnit?: string
+    distanceUnit?: string
+    timeZone?: string
+    merge: boolean
     output?: string
     pretty: boolean
     report: boolean
@@ -39,11 +53,11 @@ export const convertCommand = new Command('convert')
       // Validate format option
       let format: SourceFormat | undefined
       if (options.format) {
-        if (options.format !== 'strong' && options.format !== 'hevy') {
-          console.error(`Error: Unknown format "${options.format}". Supported: strong, hevy`)
+        format = FORMATS.find((f) => f === options.format)
+        if (!format) {
+          console.error(`Error: Unknown format "${options.format}". Supported: ${FORMATS.join(', ')}`)
           process.exit(1)
         }
-        format = options.format
       }
 
       // Validate weight unit
@@ -56,24 +70,28 @@ export const convertCommand = new Command('convert')
         weightUnit = options.weightUnit
       }
 
+      // Validate distance unit
+      const distanceUnit = DISTANCE_UNITS.find((u) => u === options.distanceUnit)
+      if (options.distanceUnit && !distanceUnit) {
+        console.error(`Error: Invalid distance unit "${options.distanceUnit}". Use: ${DISTANCE_UNITS.join(', ')}`)
+        process.exit(1)
+      }
+
+      if (options.merge && !options.output) {
+        console.error('Error: --merge needs --output, the file to add to')
+        process.exit(1)
+      }
+
       // Auto-detect format if not specified
       if (!format) {
         try {
           format = detectFormat(csv)
         } catch {
           console.error(
-            'Error: Could not auto-detect CSV format. Use --format to specify one of: strong, hevy'
+            `Error: Could not auto-detect the format. Use --format to specify one of: ${FORMATS.join(', ')}`
           )
           process.exit(1)
         }
-      }
-
-      // Strong requires weight unit
-      if (format === 'strong' && !weightUnit) {
-        console.error(
-          'Error: Strong CSV exports do not include weight units. Use --weight-unit to specify: kg or lb'
-        )
-        process.exit(1)
       }
 
       // Set up AI provider if requested
@@ -90,7 +108,7 @@ export const convertCommand = new Command('convert')
         }
       }
 
-      let result = await convert({ csv, format, weightUnit, ai })
+      let result = await convert({ csv, format, weightUnit, distanceUnit, timeZone: options.timeZone, ai })
 
       // Handle AI suggestions with interactive confirmation
       if (options.aiAssist && cache) {
@@ -163,6 +181,8 @@ export const convertCommand = new Command('convert')
             csv,
             format,
             weightUnit,
+            distanceUnit,
+            timeZone: options.timeZone,
             ai,
             exerciseMappings: confirmedExerciseMappings,
           })
@@ -191,13 +211,24 @@ export const convertCommand = new Command('convert')
       }
 
       // Output JSON
-      const output = result.workouts.length === 1
-        ? JSON.stringify(result.workouts[0], null, options.pretty ? 2 : undefined)
-        : JSON.stringify(result.workouts, null, options.pretty ? 2 : undefined)
+      let workouts: WorkoutLog[] = result.workouts
+      if (options.merge && options.output) {
+        const merged = mergeWorkouts(readWorkouts(resolvePath(options.output)), result.workouts, {
+          deletedIds: result.deletedIds,
+        })
+        workouts = merged.workouts
+        const { added, updated, unchanged, deleted } = merged.summary
+        console.error(`Merged: ${added} added, ${updated} updated, ${unchanged} unchanged, ${deleted} deleted`)
+      }
+      const output = JSON.stringify(
+        workouts.length === 1 ? workouts[0] : workouts,
+        null,
+        options.pretty ? 2 : undefined
+      )
 
       if (options.output) {
         writeFileSync(resolvePath(options.output), output + '\n')
-        console.error(`Wrote ${result.workouts.length} workout(s) to ${options.output}`)
+        console.error(`Wrote ${workouts.length} workout(s) to ${options.output}`)
       } else {
         process.stdout.write(output + '\n')
       }
@@ -205,6 +236,8 @@ export const convertCommand = new Command('convert')
       // Print report
       if (options.report) {
         printReport(result.report)
+      } else if (result.report.warnings.length > 0) {
+        console.error(`${result.report.warnings.length} warning(s). Use --report to see them`)
       }
 
       process.exit(0)
@@ -213,6 +246,22 @@ export const convertCommand = new Command('convert')
       process.exit(1)
     }
   })
+
+/** The workouts already in the output file. Anything else in it is refused rather than overwritten. */
+function readWorkouts(path: string): WorkoutLog[] {
+  if (!existsSync(path)) return []
+  let content: unknown
+  try {
+    content = JSON.parse(readFileSync(path, 'utf-8'))
+  } catch {
+    throw new Error(`${path} is not JSON, so nothing was merged into it`)
+  }
+  const workouts: unknown[] = Array.isArray(content) ? content : [content]
+  if (!workouts.every(isValidWorkoutLog)) {
+    throw new Error(`${path} does not hold openweight workouts, so nothing was merged into it`)
+  }
+  return workouts
+}
 
 function printReport(report: ConversionReport): void {
   console.error('\n--- Conversion Report ---')

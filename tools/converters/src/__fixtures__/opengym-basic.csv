@@ -1,0 +1,6 @@
+﻿date,start_time,end_time,workout,workout_note,exercise,exercise_id,body_part,superset_id,set,set_type,side,weight,unit,reps,rpe,rir,distance_km,seconds,incline,resistance_level,note,set_note,tempo,bands,set_color,rep_hold_sec
+2026-03-02,2026-03-02 19:00,2026-03-02 19:48,Example Full Body,Invented session,Example Press,ex-1,chest,,1,warmup,,20,kg,12,,,,,,,Invented note,,,,,
+2026-03-02,2026-03-02 19:00,2026-03-02 19:48,Example Full Body,Invented session,Example Press,ex-1,chest,,2,normal,,50,kg,8,,2,,,,,,Felt easy,,,,
+2026-03-02,2026-03-02 19:00,2026-03-02 19:48,Example Full Body,Invented session,Example Press,ex-1,chest,,2,drop,,35,kg,10,,,,,,,,,,,,
+2026-03-02,2026-03-02 19:00,2026-03-02 19:48,Example Full Body,Invented session,Example Lunge,ex-2,legs,1,1,normal,L,12.5,kg,10,,,,,,,,,,,,
+2026-03-02,2026-03-02 19:00,2026-03-02 19:48,Example Full Body,Invented session,Example Lunge,ex-2,legs,1,1,normal,R,12.5,kg,9,,,,,,,,,,,,

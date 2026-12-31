@@ -7,7 +7,7 @@ required — run it directly with `npx`.
 
 ```bash
 # Convert a Strong export to openweight JSON
-npx @openweight/cli convert --weight-unit kg strong.csv -o workouts.json --pretty
+npx @openweight/cli convert strong.csv -o workouts.json --pretty
 
 # Convert a Hevy export
 npx @openweight/cli convert hevy.csv -o workouts.json --pretty
@@ -31,9 +31,12 @@ npx @openweight/cli convert <file> [options]
 
 | Option                     | Description                                                  |
 |----------------------------|--------------------------------------------------------------|
-| `-f, --format <format>`    | Source format: `strong`, `hevy`, `jefit` (auto-detected)     |
-| `-u, --weight-unit <unit>` | Weight unit: `kg` or `lb` (required for Strong)              |
+| `-f, --format <format>`    | Source format: `strong`, `hevy`, `jefit`, `opengym` (auto-detected) |
+| `-u, --weight-unit <unit>` | Weight unit, if the file does not state one: `kg` or `lb`    |
+| `--distance-unit <unit>`   | Distance unit, if the file does not state one: `m`, `km`, `ft`, `mi`, `yd` |
+| `--time-zone <zone>`       | Where the workouts took place, e.g. `Europe/Lisbon`          |
 | `-o, --output <file>`      | Output file (default: stdout)                                |
+| `--merge`                  | Add to the output file without doubling workouts             |
 | `--pretty`                 | Pretty-print JSON output                                     |
 | `--report`                 | Print conversion report to stderr                            |
 | `--ai-assist`              | Use AI to map unknown columns and normalize exercise names   |
@@ -118,9 +121,10 @@ The CLI auto-detects the source format by inspecting CSV column headers:
 |--------------------------------------------------------|--------|
 | `Date`, `Exercise Name`, `Set Order`, `Weight`, `Reps` | Strong |
 | `title`, `start_time`, `exercise_title`, `set_index`   | Hevy   |
+| `date`, `exercise`, `exercise_id`, `set_type`, or a JSON backup | openGym |
 | `### WORKOUT SESSIONS ###` + `### EXERCISE LOGS ###` section markers | JEFIT |
 
-To override, use `--format strong`, `--format hevy`, or `--format jefit`.
+To override, use `--format strong`, `--format hevy`, `--format jefit`, or `--format opengym`.
 
 ## Programmatic Usage
 

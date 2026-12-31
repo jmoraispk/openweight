@@ -1,3 +1,4 @@
+// Modified in the jmoraispk/openweight fork; see CHANGES.md
 /**
  * Normalize raw set type strings from various apps into openweight set type and flags.
  */
@@ -14,8 +15,11 @@ const SET_TYPE_MAP: Record<string, NormalizedSetType> = {
   'warmup': { type: 'warmup' },
   'drop set': { type: 'dropset' },
   'dropset': { type: 'dropset' },
+  'drop': { type: 'dropset' },
   'failure': { toFailure: true },
   'to failure': { toFailure: true },
+  'rest-pause': { type: 'rest-pause' },
+  'cluster': { type: 'cluster' },
 
   // Hevy set types
   '1': {},  // normal

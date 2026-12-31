@@ -17,11 +17,15 @@ Strong exports all your workout history in a single CSV file. Every workout, eve
 ## Step 2: Convert
 
 ```bash
-npx @openweight/cli convert --weight-unit kg strong.csv -o workouts.json --pretty
+npx @openweight/cli convert strong.csv -o workouts.json --pretty
 ```
 
-::: warning Weight unit is required
-Strong's CSV doesn't include the unit — it depends on your in-app setting. You **must** specify `--weight-unit kg` or `--weight-unit lb` to match what you used in Strong.
+::: warning Weight unit
+Newer exports state the unit, and it is read from the file. Older ones don't. The converter then stops and asks for `--weight-unit kg` or `--weight-unit lb`: use the one you had set in Strong. Distances work the same way with `--distance-unit`, but are left out with a warning rather than stopping.
+:::
+
+::: tip
+Strong writes local times without a time zone. Add `--time-zone Europe/Lisbon` (your own) to record the real offset. To import a newer export later, add `--merge`: workouts already in the output file are not doubled.
 :::
 
 That's it. Your training history is now in `workouts.json`.
@@ -58,7 +62,7 @@ Exercises:  31
 | Duration | `durationSeconds` | Parsed from "1h 23m" format |
 | Exercise Name | `exercise.name` | Normalized when possible |
 | Set Order | Set array position | |
-| Weight | `weight` + `unit` | Unit from `--weight-unit` flag |
+| Weight | `weight` + `unit` | Unit from the file, else from `--weight-unit` |
 | Reps | `reps` | |
 | Distance | `distance` + `distanceUnit` | When present |
 | Seconds | `durationSeconds` (set) | For timed exercises |
@@ -83,10 +87,12 @@ Exercises that don't have a known mapping are kept as-is and flagged in the repo
 
 | Strong set type | openweight set type |
 |---|---|
-| Normal | (default working set) |
-| Warm Up | `warmup` |
-| Drop Set | `dropset` |
-| Failure | `toFailure: true` |
+| Number, Normal | (default working set) |
+| `W`, Warm Up | `warmup` |
+| `D`, Drop Set | `dropset` |
+| `F`, Failure | `toFailure: true` |
+| `Note` row | `notes` on exercise |
+| `Rest Timer` row | `restSeconds` on the set before it |
 
 ## Full CLI Reference
 
@@ -95,7 +101,7 @@ npx @openweight/cli convert <file> [options]
 
 Options:
   -f, --format <format>       Source format (auto-detected from headers)
-  -u, --weight-unit <unit>    Weight unit: kg or lb (required for Strong)
+  -u, --weight-unit <unit>    Weight unit: kg or lb, if the file does not state one
   -o, --output <file>         Output file (default: stdout)
   --pretty                    Pretty-print JSON output
   --report                    Print conversion report to stderr
@@ -139,13 +145,13 @@ Multiple workouts are output as a JSON array.
 
 ## Troubleshooting
 
-### "Weight unit is required for Strong format"
+### "This file does not state its weight unit"
 
-Strong's CSV doesn't include units. Add `--weight-unit kg` or `--weight-unit lb` to match your Strong app settings.
+Older Strong exports don't include units. Add `--weight-unit kg` or `--weight-unit lb` to match your Strong app settings.
 
 ### Exercise names look different
 
-The converter normalizes common names (e.g., "Barbell Bench Press" becomes "Bench Press"). This makes data consistent across apps. Original names are never lost — they appear in the conversion report.
+The converter normalizes common names (e.g., "Barbell Bench Press" becomes "Bench Press"). This makes data consistent across apps. Original names are never lost: they are kept in `exercise.sourceName`.
 
 ### Some exercises show as "unmapped"
 

@@ -17,9 +17,10 @@ Your entire training history — converted to an open format that you own foreve
 
 | App        | Format | Command                                                                    |
 |------------|--------|----------------------------------------------------------------------------|
-| **Strong** | CSV    | `npx @openweight/cli convert --weight-unit kg strong.csv -o workouts.json` |
+| **Strong** | CSV    | `npx @openweight/cli convert strong.csv -o workouts.json`                  |
 | **Hevy**   | CSV    | `npx @openweight/cli convert hevy.csv -o workouts.json`                    |
 | **JEFIT**  | CSV    | `npx @openweight/cli convert --weight-unit kg jefit.csv -o workouts.json`  |
+| **openGym** | CSV, JSON | `npx @openweight/cli convert opengym.csv -o workouts.json`              |
 
 More converters coming soon. [Request one on GitHub](https://github.com/radupana/openweight/issues).
 
@@ -104,6 +105,7 @@ Ready to migrate? Pick your app:
 - [Migrate from Strong](/migrate/strong) — Step-by-step guide
 - [Migrate from Hevy](/migrate/hevy) — Step-by-step guide
 - [Migrate from JEFIT](/migrate/jefit) — Step-by-step guide
+- [Migrate from openGym](/migrate/opengym) — Step-by-step guide
 
 ## For App Developers
 

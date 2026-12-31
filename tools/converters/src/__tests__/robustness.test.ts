@@ -1,3 +1,4 @@
+// Modified in the jmoraispk/openweight fork; see CHANGES.md
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -13,7 +14,7 @@ const fixture = (name: string) =>
 describe('robustness: bodyweight/distance exercises are not rejected as invalid', () => {
   it('Strong bodyweight/distance exercises produce valid workouts', async () => {
     const csv = fixture('strong-bodyweight-distance.csv')
-    const { workouts } = await convert({ csv, format: 'strong', weightUnit: 'kg' })
+    const { workouts } = await convert({ csv, format: 'strong', weightUnit: 'kg', distanceUnit: 'm' })
 
     expect(workouts).toHaveLength(1)
     const workout = workouts[0]

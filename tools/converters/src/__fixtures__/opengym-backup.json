@@ -1,0 +1,21 @@
+{
+  "unit": "kg",
+  "customEx": [{ "id": "ex-2", "n": "Example Lunge" }],
+  "deleted": { "workouts": { "example-old": 1772400000000, "example-back": -1772400000000 } },
+  "workouts": [
+    {
+      "id": "example-1", "d": "2026-03-02", "start": 1772478000000, "end": 1772480880000, "tz": "Europe/Lisbon", "name": "Example Full Body", "note": "Invented session",
+      "entries": [
+        { "id": "ex-1", "note": "Invented note", "sets": [
+          { "w": 20, "r": 12, "phase": "warmup", "done": true },
+          { "w": 50, "r": 8, "rir": 2, "done": true, "note": "Felt easy", "type": "dropset", "drops": [{ "w": 35, "r": 10 }] },
+          { "w": 50, "r": 8, "done": false }
+        ] },
+        { "id": "ex-2", "sg": "pair-a", "sets": [
+          { "w": 12.5, "r": 19, "done": true, "sides": { "L": { "w": 12.5, "r": 10, "done": true }, "R": { "w": 12.5, "r": 9, "done": true } } }
+        ] },
+        { "id": "ex-3", "sets": [{ "w": 0, "r": 0, "sec": 45, "done": true }] }
+      ]
+    }
+  ]
+}

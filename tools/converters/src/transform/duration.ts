@@ -1,8 +1,9 @@
+// Modified in the jmoraispk/openweight fork; see CHANGES.md
 /**
  * Parse duration strings into seconds.
  *
  * Supported formats:
- * - "1h 23m" / "1h 23m 45s"
+ * - "1h 23m" / "1h 23m 45s" / "38min"
  * - "01:23:45" (HH:MM:SS)
  * - "23:45" (MM:SS)
  * - "3600" (raw seconds as string)
@@ -19,7 +20,7 @@ export function parseDuration(raw: string | number | undefined): number | undefi
 
   // "1h 23m 45s" / "1h 23m" / "23m 45s" / "1h" / "23m" / "45s"
   const hmsMatch = s.match(
-    /^(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d+)s)?$/
+    /^(?:(\d+)\s*h(?:rs?)?)?\s*(?:(\d+)\s*m(?:in)?)?\s*(?:(\d+)\s*s(?:ec)?)?$/i
   )
   if (hmsMatch && (hmsMatch[1] || hmsMatch[2] || hmsMatch[3])) {
     const h = Number(hmsMatch[1] || 0)
