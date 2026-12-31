@@ -2,6 +2,7 @@
 import { validateWorkoutLog } from '@openweight/sdk'
 import { parseCSV } from './parsers/csv.js'
 import { strongParser } from './parsers/strong.js'
+import { isStrongText, parseStrongText } from './parsers/strong-text.js'
 import { hevyParser } from './parsers/hevy.js'
 import { isJefit, parseJefit } from './parsers/jefit.js'
 import { isOpenGymJson, openGymParser, parseOpenGymJson } from './parsers/opengym.js'
@@ -28,12 +29,14 @@ import mappingsJson from './mapping/exercise-mappings.json' with { type: 'json' 
 const PARSERS: SourceParser[] = [strongParser, hevyParser, openGymParser]
 
 /**
- * Detect which app a file comes from: by its CSV headers, or by its shape for openGym's JSON.
+ * Detect which app a file comes from: by its CSV headers, or by its shape for openGym's JSON
+ * and the text Strong shares.
  */
 export function detectFormat(csv: string): SourceFormat {
   // Check for JEFIT section markers before CSV parsing
   if (isJefit(csv)) return 'jefit'
   if (isOpenGymJson(csv)) return 'opengym'
+  if (isStrongText(csv)) return 'strong'
 
   const { headers } = parseCSV(csv)
   for (const parser of PARSERS) {
@@ -65,6 +68,10 @@ export async function convert(options: ConvertOptions): Promise<ConvertResult> {
 
   if (format === 'opengym' && isOpenGymJson(csv)) {
     return convertOpenGymJson(options)
+  }
+
+  if (format === 'strong' && isStrongText(csv)) {
+    return convertStrongText(options)
   }
 
   // Parse CSV
@@ -217,6 +224,20 @@ async function convertOpenGymJson(options: ConvertOptions): Promise<ConvertResul
     idPrefix: 'opengym',
   })
   return { ...result, deletedIds }
+}
+
+/** The text Strong shares for one workout. Each line names its own units, so none can be missing. */
+async function convertStrongText(options: ConvertOptions): Promise<ConvertResult> {
+  const { rows, totalSets, skippedSets, warnings } = parseStrongText(options.csv, options)
+  return finish(rows, {
+    format: 'strong',
+    options,
+    totalRows: totalSets,
+    skippedRows: skippedSets,
+    columnMappings: [],
+    warnings,
+    idPrefix: 'strong-text',
+  })
 }
 
 /** A weight without a unit is meaningless, and guessing one would corrupt the history. */

@@ -53,6 +53,26 @@ Workouts:   247
 Exercises:  31
 ```
 
+## Single workouts, shared as text
+
+Strong can also share one workout as text. Save it as a `.txt` file, with as many workouts below each other as you like, and
+convert it the same way:
+
+```
+Push day
+Tuesday, March 4, 2025 at 6:30 PM
+
+Bench Press (Barbell)
+Set 1: 60 kg × 8 reps
+Set 2: 60 kg × 6 reps
+```
+
+- Only the English form is read. Lines that are not understood are left out with a warning.
+- The text has no workout duration and gives the start to the minute, so prefer the CSV for a whole history.
+- With `--merge`, a workout that arrives both ways is kept once, in its CSV form. This needs both to show the same start time.
+- The text does not say which time zone its times are in. Check one workout before you set `--time-zone`.
+- Assistance weights (`-20 kg`) are left out with a warning. Added weights (`+20 kg`) are read as the weight, as in the CSV.
+
 ## What Gets Converted
 
 | Strong field | openweight field | Notes |

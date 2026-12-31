@@ -6,7 +6,7 @@ export type SourceFormat = 'strong' | 'hevy' | 'jefit' | 'opengym'
 
 export interface ConvertOptions {
   format?: SourceFormat
-  /** Contents of the exported file: a CSV, or openGym's JSON backup. */
+  /** Contents of the exported file: a CSV, openGym's JSON backup, or the text Strong shares. */
   csv: string
   /** Used only where the file states no weight unit. */
   weightUnit?: WeightUnit

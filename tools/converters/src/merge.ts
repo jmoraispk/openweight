@@ -18,10 +18,19 @@ const instantOf = (w: WorkoutLog): number => Date.parse(w.date)
 /** Files converted before workouts had ids still match, by start and name. */
 const fallbackKey = (w: WorkoutLog): string => `${instantOf(w)}|${w.name ?? ''}`
 
-/** An openGym workout can arrive through the CSV and through the backup, under different ids. */
-const minuteKey = (w: WorkoutLog): number => Math.floor(instantOf(w) / 60000)
-const isOpenGymCsv = (w: WorkoutLog): boolean => idOf(w)?.startsWith('opengym-csv:') ?? false
-const isOpenGymBackup = (w: WorkoutLog): boolean => idOf(w)?.startsWith('opengym:') ?? false
+/** One workout can arrive in two forms, under different ids. The first form of each pair holds more. */
+const FORMS = [
+  ['opengym:', 'opengym-csv:'],
+  ['strong:', 'strong-text:'],
+]
+const hasForm = (w: WorkoutLog, form: string | undefined): boolean =>
+  form !== undefined && (idOf(w)?.startsWith(form) ?? false)
+const formOf = (w: WorkoutLog): string | undefined => FORMS.flat().find((form) => hasForm(w, form))
+const otherForm = (w: WorkoutLog): string | undefined => {
+  const pair = FORMS.find((forms) => forms.some((form) => hasForm(w, form)))
+  return pair?.find((form) => !hasForm(w, form))
+}
+const minuteKey = (w: WorkoutLog, form: string): string => `${form}${Math.floor(instantOf(w) / 60000)}`
 
 /**
  * Add newly converted workouts to the ones already stored, without doubling any.
@@ -41,24 +50,21 @@ export function mergeWorkouts(
 
   const byId = new Map<string, number>()
   const byFallback = new Map<string, number>()
-  const csvByMinute = new Map<number, number[]>()
-  const backupByMinute = new Map<number, number[]>()
+  const byMinute = new Map<string, number[]>()
   const index = (w: WorkoutLog, i: number): void => {
     const id = idOf(w)
     if (id) byId.set(id, i)
     else byFallback.set(fallbackKey(w), i)
-    const twins = isOpenGymCsv(w) ? csvByMinute : isOpenGymBackup(w) ? backupByMinute : undefined
-    twins?.set(minuteKey(w), [...(twins.get(minuteKey(w)) ?? []), i])
+    const form = formOf(w)
+    if (form) byMinute.set(minuteKey(w, form), [...(byMinute.get(minuteKey(w, form)) ?? []), i])
   }
   merged.forEach(index)
 
   /** Two workouts in one minute could be either, so only a single candidate counts. */
   const twinOf = (w: WorkoutLog): number | undefined => {
-    const others = isOpenGymCsv(w) ? backupByMinute : isOpenGymBackup(w) ? csvByMinute : undefined
-    const candidates = others?.get(minuteKey(w)) ?? []
-    const [first] = candidates
-    return candidates.length === 1 && idOf(merged[first]) !== undefined
-      && isOpenGymCsv(merged[first]) !== isOpenGymCsv(w) ? first : undefined
+    const form = otherForm(w)
+    const candidates = form ? byMinute.get(minuteKey(w, form)) ?? [] : []
+    return candidates.length === 1 && hasForm(merged[candidates[0]], form) ? candidates[0] : undefined
   }
 
   for (const raw of incoming) {
@@ -73,8 +79,8 @@ export function mergeWorkouts(
       continue
     }
     const old = merged[at]
-    const backupIsThere = isOpenGymBackup(old) && isOpenGymCsv(workout)
-    if (backupIsThere || isOlder(workout, old) || JSON.stringify(old) === JSON.stringify(workout)) {
+    const fullerIsThere = FORMS.some(([full, partial]) => hasForm(old, full) && hasForm(workout, partial))
+    if (fullerIsThere || isOlder(workout, old) || JSON.stringify(old) === JSON.stringify(workout)) {
       summary.unchanged++
       continue
     }

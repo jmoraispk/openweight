@@ -4,7 +4,7 @@
 
 > **This is a fork** of [radupana/openweight](https://github.com/radupana/openweight), created by
 > [@radupana](https://github.com/radupana), who designed the format, the SDKs and the converters. It keeps the name and the
-> Apache-2.0 licence. It adds the Strong CSV layouts now in circulation, [openGym](https://github.com/DuarteSantos8/openGym)
+> Apache-2.0 licence. It adds the Strong CSV layouts now in circulation, workouts shared from Strong as text, [openGym](https://github.com/DuarteSantos8/openGym)
 > files, repeat imports that do not double, and a converter file for web pages. [CHANGES.md](CHANGES.md) lists every change.
 >
 > The `@openweight` packages on npm and Maven are the original's and do not have these additions. Build this repository to
@@ -184,7 +184,7 @@ openweight validate <file>
 
 | App        | Format | Notes                                    |
 |------------|--------|------------------------------------------|
-| **Strong** | CSV    | Three layouts; units read from the file, `--weight-unit` only if it has none |
+| **Strong** | CSV, shared text | Three CSV layouts, and the text of the app's share button; units read from the file, `--weight-unit` only if it has none |
 | **openGym** | CSV, JSON backup | [DuarteSantos8/openGym](https://github.com/DuarteSantos8/openGym) |
 | **JEFIT**  | CSV    | Requires `--weight-unit` (kg or lb)      |
 | **Hevy**   | CSV    | Auto-detects units from kg/lbs columns   |

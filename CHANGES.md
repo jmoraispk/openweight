@@ -8,6 +8,7 @@ source files say so in their first line; modified files that cannot hold a comme
 
 - **Strong:** the semicolon layout with units in the header (`Weight (kg)`), the layout with unit columns, and the `W`, `D`,
   `F`, `Note` and `Rest Timer` rows. A rest timer becomes `restSeconds` of the set before it.
+- **Strong, shared text:** the text the app shares for one workout; several can be pasted together. English only.
 - **openGym** ([DuarteSantos8/openGym](https://github.com/DuarteSantos8/openGym)): the CSV export and the JSON backup.
 - **Repeat imports:** every converted workout has a stable `id`; `mergeWorkouts()` and `convert --merge` use it.
 - **Web pages:** `@openweight/converters/browser`, one file without dependencies or run-time code generation.
@@ -30,7 +31,7 @@ The schemas are unchanged. Converted workouts use the format's allowance for add
 
 | Field | Meaning |
 |---|---|
-| `id` | app and local start time, such as `strong:2026-01-05T18:02:11`, or the app's own id where it has one |
+| `id` | app and local start time, such as `strong:2026-01-05T18:02:11` (`strong-text:` for shared text), or the app's own id where it has one |
 | `updatedAt` | last edit, from openGym's backup |
 | `exercise.sourceName`, `exercise.sourceId` | the app's own name (when it differs from `name`) and id |
 | `set.side` | `left` or `right` |
@@ -38,7 +39,8 @@ The schemas are unchanged. Converted workouts use the format's allowance for add
 ## What was checked
 
 - **Strong** publishes no description of its CSV. The three layouts, the row markers and the units come from exports that people
-  have published. That `W`, `D` and `F` mean warm-up, drop set and failure is inferred.
+  have published. The shared text follows samples too; its labels, notes, RPE, times and distances come from other projects'
+  samples and parsers. That `W`, `D` and `F` mean warm-up, drop set and failure is inferred.
 - **openGym** support follows its own exporter and data model at commit `1160bc0`. No real export was tested.
 - All example data in the tests added here is invented.
 

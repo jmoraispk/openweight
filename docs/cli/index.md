@@ -120,6 +120,7 @@ The CLI auto-detects the source format by inspecting CSV column headers:
 | Headers detected                                       | Format |
 |--------------------------------------------------------|--------|
 | `Date`, `Exercise Name`, `Set Order`, `Weight`, `Reps` | Strong |
+| None: a date line and `Set 1:` lines, as Strong shares a workout | Strong |
 | `title`, `start_time`, `exercise_title`, `set_index`   | Hevy   |
 | `date`, `exercise`, `exercise_id`, `set_type`, or a JSON backup | openGym |
 | `### WORKOUT SESSIONS ###` + `### EXERCISE LOGS ###` section markers | JEFIT |

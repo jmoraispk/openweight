@@ -13,7 +13,7 @@ const DISTANCE_UNITS: readonly DistanceUnit[] = ['m', 'km', 'ft', 'mi', 'yd']
 
 export const convertCommand = new Command('convert')
   .description('Convert an export from a fitness app into openweight JSON')
-  .argument('<file>', 'File to convert (CSV, or an openGym JSON backup)')
+  .argument('<file>', 'File to convert (CSV, an openGym JSON backup, or text shared from Strong)')
   .option(
     '-f, --format <format>',
     'Source format: strong, hevy, jefit, opengym. Auto-detected if not specified.'

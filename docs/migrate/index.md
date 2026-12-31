@@ -17,7 +17,7 @@ Your entire training history — converted to an open format that you own foreve
 
 | App        | Format | Command                                                                    |
 |------------|--------|----------------------------------------------------------------------------|
-| **Strong** | CSV    | `npx @openweight/cli convert strong.csv -o workouts.json`                  |
+| **Strong** | CSV, shared text | `npx @openweight/cli convert strong.csv -o workouts.json`                  |
 | **Hevy**   | CSV    | `npx @openweight/cli convert hevy.csv -o workouts.json`                    |
 | **JEFIT**  | CSV    | `npx @openweight/cli convert --weight-unit kg jefit.csv -o workouts.json`  |
 | **openGym** | CSV, JSON | `npx @openweight/cli convert opengym.csv -o workouts.json`              |
