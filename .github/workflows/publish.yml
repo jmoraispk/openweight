@@ -1,3 +1,4 @@
+# Modified in the jmoraispk/openweight fork; see CHANGES.md
 name: Publish
 
 on:
@@ -15,6 +16,8 @@ permissions:
 jobs:
   detect-changes:
     name: Detect package changes
+    # Every other job needs this one. Only the original repository owns the package names
+    if: github.repository == 'radupana/openweight'
     runs-on: ubuntu-latest
     outputs:
       ts-changed: ${{ steps.check.outputs.ts-changed }}

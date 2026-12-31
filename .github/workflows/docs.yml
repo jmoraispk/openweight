@@ -1,3 +1,4 @@
+# Modified in the jmoraispk/openweight fork; see CHANGES.md
 name: Deploy Docs
 
 on:
@@ -20,6 +21,8 @@ concurrency:
 
 jobs:
   build:
+    # The site and its domain belong to the original repository
+    if: github.repository == 'radupana/openweight'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

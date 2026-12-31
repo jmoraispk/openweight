@@ -1,3 +1,4 @@
+# Modified in the jmoraispk/openweight fork; see CHANGES.md
 name: Release
 
 on:
@@ -13,11 +14,14 @@ jobs:
     runs-on: ubuntu-latest
     # Only run if the commit message looks like a conventional commit
     # (skip for version bumps, merges without conventional format, etc.)
+    # and only in the original repository: it owns the package names
     if: |
-      startsWith(github.event.head_commit.message, 'feat') ||
-      startsWith(github.event.head_commit.message, 'fix') ||
-      startsWith(github.event.head_commit.message, 'perf') ||
-      startsWith(github.event.head_commit.message, 'refactor')
+      github.repository == 'radupana/openweight' && (
+        startsWith(github.event.head_commit.message, 'feat') ||
+        startsWith(github.event.head_commit.message, 'fix') ||
+        startsWith(github.event.head_commit.message, 'perf') ||
+        startsWith(github.event.head_commit.message, 'refactor')
+      )
 
     outputs:
       released: ${{ steps.release.outputs.released }}
