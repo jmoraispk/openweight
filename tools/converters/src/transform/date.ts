@@ -100,7 +100,16 @@ export function hasOffset(raw: string): boolean {
   return /T\d{2}:\d{2}:\d{2}([+-]\d{2}:\d{2}|Z)$/.test(raw.trim())
 }
 
+/** "+01:00" as milliseconds. Older Node versions and browsers do not take it as a time zone. */
+function fixedOffset(timeZone: string): number | undefined {
+  const match = timeZone.match(/^([+-])(0\d|1[0-4]):([0-5]\d)$/)
+  if (!match) return undefined
+  return (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3])) * 60000
+}
+
+/** Whether it is a name such as "Europe/Lisbon", or an offset such as "+01:00". */
 export function isTimeZone(timeZone: string): boolean {
+  if (fixedOffset(timeZone) !== undefined) return true
   try {
     new Intl.DateTimeFormat('en', { timeZone })
     return true
@@ -113,6 +122,8 @@ const formatters = new Map<string, Intl.DateTimeFormat>()
 
 /** The wall clock in a time zone at an instant, as the milliseconds it would be in UTC. */
 function wallClock(ms: number, timeZone: string): number {
+  const offset = fixedOffset(timeZone)
+  if (offset !== undefined) return ms + offset
   let formatter = formatters.get(timeZone)
   if (!formatter) {
     formatter = new Intl.DateTimeFormat('en-US', {
