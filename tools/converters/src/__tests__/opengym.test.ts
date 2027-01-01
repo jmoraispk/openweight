@@ -83,6 +83,18 @@ describe('openGym JSON backup', () => {
     expect(workouts[0].exercises[0].exercise).toEqual({ name: 'Example Press', sourceId: 'ex-1' })
   })
 
+  it('knows the names of the older built-in exercises', async () => {
+    const entries = ['0025', '0294', '99999'].map((id) => ({ id, sets: [{ w: 5, r: 5, done: true }] }))
+    const csv = backup({ unit: 'kg', workouts: [{ id: 'a', d: '2026-01-01', entries }] })
+    const names = (r: Awaited<ReturnType<typeof convert>>) => r.workouts[0].exercises.map((e) => e.exercise.name)
+
+    const result = await convert({ csv })
+    expect(names(result)).toEqual(['Bench Press', 'Dumbbell biceps curl', '99999'])
+    expect(result.workouts[0].exercises[0].exercise.sourceId).toBe('0025')
+    expect(result.report.warnings.find((w) => w.type === 'unmapped_exercise')?.message).toContain('(99999)')
+    expect(names(await convert({ csv, exerciseNames: { '0294': 'My Curl' } }))[1]).toBe('My Curl')
+  })
+
   it('reads cardio, carries, failure and rest-pause sets', async () => {
     const sets = [
       { min: 30, speed: 10, done: true },

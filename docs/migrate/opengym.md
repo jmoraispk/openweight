@@ -9,7 +9,7 @@ Go to **Settings → Data** and choose **Export as CSV**. The JSON backup works 
 
 | | CSV | JSON backup |
 |---|---|---|
-| Names of built-in exercises | Yes | Ids only |
+| Names of built-in exercises | Yes | The 1,324 older ones; the newer ones by id only |
 | Exact start times | Local, to the minute | Yes |
 | openGym's own workout ids and deletions | No | Yes |
 

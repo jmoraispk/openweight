@@ -14,7 +14,7 @@ export interface ConvertOptions {
   distanceUnit?: DistanceUnit
   /** IANA name such as "Europe/Lisbon": where the workouts took place, for files with local times that do not say. */
   timeZone?: string
-  /** Names for openGym's built-in exercises, by id. Its JSON backup has only the ids. */
+  /** Names for openGym's exercises, by id, for those the converter does not know. Its JSON backup has only the ids. */
   exerciseNames?: Record<string, string>
   exerciseMappings?: Record<string, string>
   ai?: AIProvider

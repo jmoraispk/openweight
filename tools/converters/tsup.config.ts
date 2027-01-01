@@ -35,12 +35,16 @@ const precompiledValidation: Plugin = {
   },
 }
 
+/** The notice has to travel with the exercise names, also when only the built file is copied. */
+const banner = { js: `/*!\n${readFileSync('THIRD_PARTY_NOTICES.txt', 'utf-8')}*/` }
+
 export default defineConfig([
   {
     entry: ['src/index.ts'],
     format: ['esm', 'cjs'],
     dts: true,
     sourcemap: true,
+    banner,
   },
   {
     // One file without dependencies, so a page can load it with <script type="module">
@@ -49,6 +53,7 @@ export default defineConfig([
     platform: 'browser',
     dts: true,
     sourcemap: true,
+    banner,
     noExternal: [/.*/],
     esbuildPlugins: [precompiledValidation],
   },

@@ -12,6 +12,9 @@ source files say so in their first line; modified files that cannot hold a comme
   beats the `timeZone` option. `Group` is not read, because no export with a value in it was available.
 - **Strong, shared text:** the text the app shares for one workout; several can be pasted together. English only.
 - **openGym** ([DuarteSantos8/openGym](https://github.com/DuarteSantos8/openGym)): the CSV export and the JSON backup.
+  The backup has exercise ids without names. The names of openGym's 1,324 older built-in exercises are included, from an
+  MIT-licensed dataset ([notice](tools/converters/THIRD_PARTY_NOTICES.txt)). The about 4,300 newer names were written for openGym
+  under the AGPL and are not included; their ids are kept, and `exerciseNames` can supply names.
 - **Repeat imports:** every converted workout has a stable `id`; `mergeWorkouts()` and `convert --merge` use it.
 - **Web pages:** `@openweight/converters/browser`, one file without dependencies or run-time code generation.
 - Options `timeZone` and `distanceUnit` (`--time-zone`, `--distance-unit`). The command line also accepts `--format jefit`.

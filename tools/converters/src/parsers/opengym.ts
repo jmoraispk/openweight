@@ -5,6 +5,7 @@
 import { ConvertError } from '../errors.js'
 import { mapColumns } from '../mapping/column-mapper.js'
 import { normalizeExerciseName } from '../mapping/exercise-names.js'
+import builtInNames from '../mapping/opengym-exercises.json' with { type: 'json' }
 import { isTimeZone, withOffset } from '../transform/date.js'
 import { parseNumber, parseWeightUnit } from '../transform/units.js'
 import type {
@@ -160,7 +161,7 @@ export function parseOpenGymJson(input: string, options: ConvertOptions): OpenGy
   let totalSets = 0
   let skippedSets = 0
 
-  const names = new Map(Object.entries(options.exerciseNames ?? {}))
+  const names = new Map(Object.entries({ ...builtInNames, ...options.exerciseNames }))
   const categories = new Map<string, string>()
   for (const custom of objects(state.customEx)) {
     const id = string(custom.id)
@@ -234,8 +235,8 @@ export function parseOpenGymJson(input: string, options: ConvertOptions): OpenGy
     warnings.push({
       type: 'unmapped_exercise',
       message:
-        `The backup names ${unnamed.size} built-in exercise(s) by id only, so the id is used as the name. ` +
-        'The CSV export has the names; merging both fills them in',
+        `No name is known for ${unnamed.size} exercise id(s) (${[...unnamed].slice(0, 20).join(', ')}), so the id is used ` +
+        'as the name. The CSV export has the names; merging both fills them in',
     })
   }
 
